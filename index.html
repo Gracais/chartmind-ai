@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ChartMind AI — Crypto Technical Analysis</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #080A0F; --surface: #0E1117; --card: #131820;
+    --border: #1E2530; --border-bright: #2A3340;
+    --gold: #F0B90B; --green: #0ECB81; --red: #F6465D;
+    --muted: #5A6478; --text: #D4DCE8; --text-dim: #8A94A6;
+  }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'Syne', sans-serif; min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse 80% 40% at 50% -10%, rgba(240,185,11,0.06) 0%, transparent 60%),
+      repeating-linear-gradient(0deg, transparent, transparent 40px, rgba(255,255,255,0.012) 40px, rgba(255,255,255,0.012) 41px),
+      repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(255,255,255,0.012) 40px, rgba(255,255,255,0.012) 41px);
+  }
+  .header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(8,10,15,0.92); backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px; height: 60px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo-icon {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--gold), #C88E05);
+    clip-path: polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 900; color: var(--bg);
+  }
+  .logo-text {
+    font-weight: 800; font-size: 15px; letter-spacing: 3px;
+    background: linear-gradient(90deg, var(--gold), #FDD835);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .logo-sub { font-size: 9px; color: var(--muted); letter-spacing: 2px; margin-top: 1px; }
+  .status-dot { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--green); letter-spacing: 1px; font-family: 'Space Mono', monospace; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .main { max-width: 960px; margin: 0 auto; padding: 40px 20px 60px; }
+  .hero { text-align: center; margin-bottom: 48px; }
+  .hero-title {
+    font-size: 38px; font-weight: 800; letter-spacing: -1px; line-height: 1.1; margin-bottom: 12px;
+    background: linear-gradient(135deg, #FFF 0%, var(--gold) 50%, #FDD835 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .hero-sub { font-size: 14px; color: var(--text-dim); letter-spacing: 1px; }
+
+  .upload-zone {
+    border: 1.5px dashed var(--border-bright); border-radius: 16px;
+    padding: 60px 24px; text-align: center; cursor: pointer;
+    background: var(--card); transition: all 0.25s ease;
+    position: relative; overflow: hidden; margin-bottom: 20px;
+  }
+  .upload-zone::before {
+    content:''; position:absolute; inset:0;
+    background: radial-gradient(ellipse 60% 60% at 50% 50%, rgba(240,185,11,0.04), transparent);
+    pointer-events: none;
+  }
+  .upload-zone:hover, .upload-zone.drag {
+    border-color: var(--gold); background: #131820;
+    box-shadow: 0 0 40px rgba(240,185,11,0.08), inset 0 0 40px rgba(240,185,11,0.03);
+  }
+  .upload-icon { font-size: 48px; margin-bottom: 16px; display: block; filter: drop-shadow(0 0 20px rgba(240,185,11,0.3)); }
+  .upload-title { font-size: 16px; font-weight: 700; color: var(--gold); letter-spacing: 2px; margin-bottom: 8px; }
+  .upload-sub { font-size: 12px; color: var(--muted); letter-spacing: 1px; }
+
+  .chart-preview { border-radius: 12px; overflow: hidden; border: 1px solid var(--border-bright); position: relative; }
+  .chart-preview img { width: 100%; max-height: 420px; object-fit: contain; display: block; background: #000; }
+  .chart-replace {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    background: linear-gradient(transparent, rgba(0,0,0,0.8));
+    padding: 24px 16px 12px; font-size: 11px; color: var(--muted); text-align: center; letter-spacing: 1px; cursor: pointer;
+  }
+
+  .btn-analyze {
+    width: 100%; padding: 16px;
+    background: linear-gradient(135deg, var(--gold), #C88E05);
+    color: var(--bg); border: none; border-radius: 10px;
+    font-family: 'Syne', sans-serif; font-weight: 800; font-size: 13px; letter-spacing: 3px;
+    cursor: pointer; margin-bottom: 32px; transition: all 0.2s;
+    position: relative; overflow: hidden;
+    box-shadow: 0 4px 24px rgba(240,185,11,0.2); display: none;
+  }
+  .btn-analyze:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 32px rgba(240,185,11,0.35); }
+  .btn-analyze:disabled { background: var(--card); color: var(--muted); box-shadow: none; cursor: not-allowed; transform: none; }
+  .loading-bar {
+    position: absolute; bottom: 0; left: -30%; height: 2px; width: 30%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.6), transparent);
+    animation: scan 1.5s infinite;
+  }
+  @keyframes scan { from{left:-30%} to{left:100%} }
+
+  .error-box {
+    background: rgba(246,70,93,0.08); border: 1px solid rgba(246,70,93,0.3);
+    border-radius: 8px; padding: 12px 16px; color: var(--red); font-size: 12px;
+    margin-bottom: 20px; font-family: 'Space Mono', monospace; display: none;
+  }
+
+  .results { display: flex; flex-direction: column; gap: 14px; }
+  .results-header { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; margin-bottom: 4px; }
+  .results-title { font-size: 11px; color: var(--muted); letter-spacing: 3px; font-weight: 600; }
+  .timestamp { font-size: 10px; color: var(--muted); font-family: 'Space Mono', monospace; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+    position: relative; overflow: hidden;
+    animation: fadeUp 0.4s ease forwards; opacity: 0;
+  }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+  .card:nth-child(1){animation-delay:.05s} .card:nth-child(2){animation-delay:.1s}
+  .card:nth-child(3){animation-delay:.15s} .card:nth-child(4){animation-delay:.2s}
+  .card:nth-child(5){animation-delay:.25s} .card:nth-child(6){animation-delay:.3s}
+  .card:nth-child(7){animation-delay:.35s} .card:nth-child(8){animation-delay:.4s}
+  .card:nth-child(9){animation-delay:.45s} .card:nth-child(10){animation-delay:.5s}
+  .card:nth-child(11){animation-delay:.55s} .card:nth-child(12){animation-delay:.6s}
+
+  .card-label { font-size: 9px; color: var(--muted); letter-spacing: 2.5px; font-weight: 600; margin-bottom: 10px; font-family: 'Space Mono', monospace; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2,1fr); gap: 12px; }
+  .grid-5 { display: grid; grid-template-columns: repeat(5,1fr); gap: 10px; }
+
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .stat-label { font-size: 9px; color: var(--muted); letter-spacing: 2px; margin-bottom: 6px; font-family: 'Space Mono', monospace; }
+  .stat-value { font-size: 16px; font-weight: 700; color: var(--gold); font-family: 'Space Mono', monospace; }
+
+  .trend-banner {
+    border-radius: 12px; padding: 20px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: relative; overflow: hidden; background: var(--card);
+  }
+  .trend-banner::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; }
+  .trend-banner.bullish { border-color: rgba(14,203,129,0.3); }
+  .trend-banner.bullish::before { background: var(--green); box-shadow: 0 0 12px var(--green); }
+  .trend-banner.bearish { border-color: rgba(246,70,93,0.3); }
+  .trend-banner.bearish::before { background: var(--red); box-shadow: 0 0 12px var(--red); }
+  .trend-banner.sideways::before { background: var(--gold); box-shadow: 0 0 12px var(--gold); }
+
+  .trend-glow { position:absolute; right:-40px; top:-40px; width:120px; height:120px; border-radius:50%; filter:blur(40px); opacity:0.12; }
+  .trend-name { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
+  .score-ring {
+    width: 64px; height: 64px; border-radius: 50%; border: 2px solid;
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    font-family: 'Space Mono', monospace; font-weight: 700; font-size: 18px; margin-left: auto;
+  }
+  .score-sub { font-size: 8px; color: var(--muted); letter-spacing: 1px; margin-top: 2px; }
+
+  .tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--surface); border: 1px solid var(--border-bright);
+    border-radius: 6px; padding: 6px 12px; font-size: 11px; font-weight: 600; color: var(--gold);
+    margin: 0 6px 6px 0;
+  }
+  .tag-status { font-size: 9px; padding: 2px 6px; border-radius: 3px; margin-left: 4px; }
+  .tag-confirmed { background: rgba(14,203,129,0.15); color: var(--green); }
+  .tag-forming { background: rgba(240,185,11,0.1); color: var(--gold); }
+  .tag-implication { font-size: 10px; color: var(--muted); padding-left: 4px; margin-top: 2px; }
+
+  .indicator-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .indicator-row:last-child { border-bottom: none; }
+  .indicator-name { font-size: 12px; font-weight: 700; }
+  .indicator-reading { font-size: 10px; color: var(--muted); font-family: 'Space Mono', monospace; margin-top: 2px; }
+  .indicator-detail { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+  .signal-badge { font-size: 10px; font-weight: 700; letter-spacing: 1px; padding: 4px 10px; border-radius: 4px; font-family: 'Space Mono', monospace; }
+  .signal-bullish { color: var(--green); background: rgba(14,203,129,0.1); }
+  .signal-bearish { color: var(--red); background: rgba(246,70,93,0.1); }
+  .signal-neutral { color: var(--muted); background: rgba(90,100,120,0.15); }
+
+  .level-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .level-item:last-child { border-bottom: none; }
+  .level-label { font-size: 10px; color: var(--muted); letter-spacing: 1px; }
+  .level-price { font-size: 14px; font-weight: 700; font-family: 'Space Mono', monospace; }
+  .strength-strong { color: var(--green); font-size: 10px; font-family: 'Space Mono', monospace; }
+  .strength-moderate { color: var(--gold); font-size: 10px; font-family: 'Space Mono', monospace; }
+  .strength-weak { color: var(--muted); font-size: 10px; font-family: 'Space Mono', monospace; }
+
+  .obs-item { display: flex; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; line-height: 1.7; color: var(--text-dim); }
+  .obs-item:last-child { border-bottom: none; }
+  .obs-bullet { color: var(--gold); flex-shrink: 0; margin-top: 2px; }
+
+  .trade-card { border-radius: 10px; padding: 14px; background: var(--surface); border: 1px solid var(--border); text-align: center; }
+  .section-divider { height: 1px; background: linear-gradient(90deg, transparent, var(--border-bright), transparent); margin: 14px 0; }
+
+  .sentiment-bar { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; margin-top: 8px; }
+  .sentiment-fill { height: 100%; border-radius: 3px; transition: width 1.2s ease; }
+
+  .warning-box {
+    background: rgba(240,185,11,0.05); border: 1px solid rgba(240,185,11,0.2);
+    border-radius: 10px; padding: 14px 18px;
+    font-size: 12px; color: #B8921A; line-height: 1.7; font-family: 'Space Mono', monospace;
+  }
+  .disclaimer { text-align: center; font-size: 10px; color: var(--muted); letter-spacing: 1px; padding: 16px 0 4px; line-height: 1.8; }
+
+  @media (max-width: 600px) {
+    .grid-3,.grid-5 { grid-template-columns: repeat(2,1fr); }
+    .grid-2 { grid-template-columns: 1fr; }
+    .hero-title { font-size: 26px; }
+    .header { padding: 0 16px; }
+    .main { padding: 24px 14px 48px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="logo">
+    <div class="logo-icon">⬡</div>
+    <div>
+      <div class="logo-text">CHARTMIND AI</div>
+      <div class="logo-sub">TECHNICAL ANALYSIS ENGINE</div>
+    </div>
+  </div>
+  <div class="status-dot"><div class="dot"></div> ONLINE</div>
+</header>
+
+<main class="main">
+  <div class="hero">
+    <h1 class="hero-title">AI Chart Analysis</h1>
+    <p class="hero-sub">Upload any crypto chart · Get institutional-grade technical analysis</p>
+  </div>
+
+  <div class="upload-zone" id="uploadZone">
+    <input type="file" id="fileInput" accept="image/*" style="display:none" />
+    <span class="upload-icon">📊</span>
+    <div class="upload-title">DROP CHART IMAGE HERE</div>
+    <div class="upload-sub">or click to upload · PNG · JPG · WEBP · any exchange screenshot</div>
+  </div>
+
+  <div id="errorBox" class="error-box"></div>
+  <button class="btn-analyze" id="btnAnalyze" onclick="analyzeChart()">▶&nbsp; RUN DEEP ANALYSIS</button>
+  <div id="results"></div>
+</main>
+
+<script>
+  // ====================================================
+  // !! PASTE YOUR CLOUDFLARE WORKER URL HERE AFTER DEPLOY
+  // e.g. "https://chartmind.YOUR-SUBDOMAIN.workers.dev"
+  // ====================================================
+  const WORKER_URL = "https://chartmind-proxy.onrender.com";
+
+  const SYSTEM_PROMPT = `You are an elite cryptocurrency technical analyst with 15+ years of experience trading spot and derivatives markets. Your analysis is used by professional traders and is expected to be precise, thorough, and actionable.
+
+When analyzing a chart image, you will:
+1. Carefully examine ALL visible elements: candles, volume bars, moving averages, oscillators (RSI, MACD, Stoch, etc.), Bollinger Bands, Fibonacci levels, trend lines, chart patterns, order blocks, liquidity zones, and any other overlays
+2. Identify the exact trading pair/coin and timeframe if visible
+3. Determine market structure: higher highs/lower lows, break of structure, change of character
+4. Spot all classical and advanced chart patterns (continuation and reversal)
+5. Read all visible indicators accurately — give actual values, not vague descriptions
+6. Identify key supply/demand zones, support/resistance, and potential liquidity sweeps
+7. Provide a concrete trade setup with specific price levels
+8. Give a confidence score (0-100) based on how many confluences align
+
+CRITICAL: Only describe what you can actually SEE in the chart. Do not hallucinate indicators or patterns not visible. If something is not visible, say "Not visible".
+
+Respond ONLY with raw JSON (no markdown, no backticks, no explanation):
+
+{
+  "coin": "trading pair e.g. BTC/USDT",
+  "exchange": "exchange name if visible, else Not visible",
+  "timeframe": "e.g. 4H, 1D, 15m",
+  "currentPrice": "price if visible",
+  "trend": "Bullish | Bearish | Sideways",
+  "trendStrength": "Strong | Moderate | Weak",
+  "marketStructure": "one sentence describing HH/HL or LH/LL structure and any BOS/CHoCH",
+  "confidenceScore": 72,
+  "summary": "3-4 sentence professional analysis summary",
+  "patterns": [{ "name": "pattern name", "status": "Forming | Confirmed | Broken", "implication": "short description" }],
+  "indicators": [{ "name": "name", "reading": "actual value", "signal": "Bullish | Bearish | Neutral", "detail": "interpretation" }],
+  "supportLevels": [{ "price": "level", "strength": "Strong | Moderate | Weak", "type": "label" }],
+  "resistanceLevels": [{ "price": "level", "strength": "Strong | Moderate | Weak", "type": "label" }],
+  "volumeAnalysis": "1-2 sentences on volume",
+  "keyObservations": ["obs1","obs2","obs3","obs4","obs5"],
+  "tradeSetup": {
+    "bias": "Long | Short | No Clear Setup",
+    "entry": "entry zone",
+    "stopLoss": "stop price",
+    "target1": "tp1",
+    "target2": "tp2",
+    "riskReward": "1:2.5",
+    "validity": "invalidation condition"
+  },
+  "sentiment": "Greed | Fear | Neutral",
+  "sentimentScore": 65,
+  "warning": "key risk warning"
+}`;
+
+  let imageBase64 = null, imageMediaType = null;
+  const uploadZone = document.getElementById('uploadZone');
+  const fileInput = document.getElementById('fileInput');
+  const btnAnalyze = document.getElementById('btnAnalyze');
+  const errorBox = document.getElementById('errorBox');
+  const resultsDiv = document.getElementById('results');
+
+  uploadZone.addEventListener('click', () => { if (!imageBase64) fileInput.click(); });
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag'));
+  uploadZone.addEventListener('drop', e => { e.preventDefault(); uploadZone.classList.remove('drag'); handleFile(e.dataTransfer.files[0]); });
+  fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+
+  function handleFile(file) {
+    if (!file?.type.startsWith('image/')) { showError('Please upload an image file.'); return; }
+    hideError(); resultsDiv.innerHTML = '';
+    imageMediaType = file.type;
+    const url = URL.createObjectURL(file);
+    uploadZone.style.padding = '12px';
+    uploadZone.style.cursor = 'default';
+    uploadZone.innerHTML = `
+      <div class="chart-preview">
+        <img src="${url}" alt="chart"/>
+        <div class="chart-replace" onclick="document.getElementById('fileInput').click()">Click to replace image</div>
+      </div>`;
+    const reader = new FileReader();
+    reader.onload = e => { imageBase64 = e.target.result.split(',')[1]; btnAnalyze.style.display = 'block'; };
+    reader.readAsDataURL(file);
+  }
+
+  function showError(msg) { errorBox.textContent = '⚠ ' + msg; errorBox.style.display = 'block'; }
+  function hideError() { errorBox.style.display = 'none'; }
+  function trendColor(t) { return t==='Bullish'?'var(--green)':t==='Bearish'?'var(--red)':'var(--gold)'; }
+  function signalClass(s) { return s==='Bullish'?'signal-bullish':s==='Bearish'?'signal-bearish':'signal-neutral'; }
+  function strengthClass(s) { return s==='Strong'?'strength-strong':s==='Moderate'?'strength-moderate':'strength-weak'; }
+
+  async function analyzeChart() {
+    if (!imageBase64) return;
+    btnAnalyze.disabled = true;
+    btnAnalyze.innerHTML = 'ANALYZING CHART&hellip; <div class="loading-bar"></div>';
+    hideError(); resultsDiv.innerHTML = '';
+
+    try {
+      const res = await fetch(WORKER_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          system: SYSTEM_PROMPT,
+          messages: [{
+            role: 'user',
+            content: [
+              { type: 'image', source: { type: 'base64', media_type: imageMediaType, data: imageBase64 } },
+              { type: 'text', text: 'Analyze this crypto chart thoroughly. Return only the JSON as instructed.' }
+            ]
+          }]
+        })
+      });
+
+      const data = await res.json();
+      if (data.error) throw new Error(data.error.message || data.error);
+      const raw = (data.content||[]).map(b=>b.text||'').join('').replace(/```json|```/g,'').trim();
+      renderResults(JSON.parse(raw));
+    } catch(err) {
+      showError('Analysis failed: ' + err.message + '. Check your Worker URL and API key.');
+    } finally {
+      btnAnalyze.disabled = false;
+      btnAnalyze.innerHTML = '▶&nbsp; RUN DEEP ANALYSIS';
+    }
+  }
+
+  function renderResults(a) {
+    const tc = trendColor(a.trend);
+    const trendCls = (a.trend||'sideways').toLowerCase();
+    const ts_setup = a.tradeSetup || {};
+    const biasBorder = ts_setup.bias==='Long'?'rgba(14,203,129,0.3)':ts_setup.bias==='Short'?'rgba(246,70,93,0.3)':'var(--border)';
+    const biasColor = ts_setup.bias==='Long'?'var(--green)':ts_setup.bias==='Short'?'var(--red)':'var(--muted)';
+    const sentScore = a.sentimentScore||50;
+    const sentColor = sentScore>60?'var(--green)':sentScore<40?'var(--red)':'var(--gold)';
+
+    const supportRows = (a.supportLevels||[]).map(s=>`
+      <div class="level-item">
+        <div><div class="level-price" style="color:var(--green)">$ ${s.price}</div><div class="level-label">${s.type||''}</div></div>
+        <div class="${strengthClass(s.strength)}">${s.strength||''}</div>
+      </div>`).join('');
+
+    const resistRows = (a.resistanceLevels||[]).map(r=>`
+      <div class="level-item">
+        <div><div class="level-price" style="color:var(--red)">$ ${r.price}</div><div class="level-label">${r.type||''}</div></div>
+        <div class="${strengthClass(r.strength)}">${r.strength||''}</div>
+      </div>`).join('');
+
+    const patternTags = (a.patterns||[]).map(p=>`
+      <div style="margin-bottom:8px;margin-right:8px;display:inline-block">
+        <div class="tag">◈ ${p.name}<span class="tag-status ${p.status==='Confirmed'?'tag-confirmed':'tag-forming'}">${p.status}</span></div>
+        ${p.implication?`<div class="tag-implication">→ ${p.implication}</div>`:''}
+      </div>`).join('');
+
+    const indicatorRows = (a.indicators||[]).map(ind=>`
+      <div class="indicator-row">
+        <div>
+          <div class="indicator-name">${ind.name}</div>
+          <div class="indicator-reading">${ind.reading}</div>
+          ${ind.detail?`<div class="indicator-detail">${ind.detail}</div>`:''}
+        </div>
+        <div class="signal-badge ${signalClass(ind.signal)}">${ind.signal}</div>
+      </div>`).join('');
+
+    const obsItems = (a.keyObservations||[]).map(o=>`
+      <div class="obs-item"><span class="obs-bullet">▸</span><span>${o}</span></div>`).join('');
+
+    const tradeGrid = [
+      {label:'BIAS',value:ts_setup.bias,color:biasColor},
+      {label:'ENTRY ZONE',value:ts_setup.entry,color:'var(--text)'},
+      {label:'STOP LOSS',value:ts_setup.stopLoss,color:'var(--red)'},
+      {label:'TARGET 1',value:ts_setup.target1,color:'var(--green)'},
+      {label:'R:R RATIO',value:ts_setup.riskReward,color:'var(--gold)'},
+    ].map(t=>`
+      <div class="trade-card">
+        <div class="stat-label">${t.label}</div>
+        <div style="font-size:12px;font-weight:700;color:${t.color};font-family:'Space Mono',monospace">${t.value||'N/A'}</div>
+      </div>`).join('');
+
+    resultsDiv.innerHTML = `
+      <div class="results">
+        <div class="results-header">
+          <div class="results-title">ANALYSIS REPORT</div>
+          <div class="timestamp">Generated at ${new Date().toLocaleTimeString()}</div>
+        </div>
+        <div class="grid-3">
+          <div class="stat-card"><div class="stat-label">PAIR / COIN</div><div class="stat-value">${a.coin||'N/A'}</div></div>
+          <div class="stat-card"><div class="stat-label">TIMEFRAME</div><div class="stat-value">${a.timeframe||'N/A'}</div></div>
+          <div class="stat-card"><div class="stat-label">PRICE</div><div class="stat-value">${a.currentPrice||'N/A'}</div></div>
+        </div>
+        <div class="card trend-banner ${trendCls}" style="padding:20px 24px">
+          <div class="trend-glow" style="background:${tc}"></div>
+          <div>
+            <div class="card-label">MARKET TREND</div>
+            <div class="trend-name" style="color:${tc}">
+              ${a.trend==='Bullish'?'▲':a.trend==='Bearish'?'▼':'→'} ${(a.trend||'').toUpperCase()}
+              <span style="font-size:14px;margin-left:12px;color:${a.trendStrength==='Strong'?'var(--green)':a.trendStrength==='Moderate'?'var(--gold)':'var(--muted)'}">${a.trendStrength||''}</span>
+            </div>
+            ${a.marketStructure?`<div style="font-size:12px;color:var(--text-dim);margin-top:6px;max-width:500px">${a.marketStructure}</div>`:''}
+          </div>
+          <div style="text-align:right;flex-shrink:0">
+            <div class="card-label">CONFIDENCE</div>
+            <div class="score-ring" style="border-color:${tc};box-shadow:0 0 20px ${tc}30;color:${tc}">
+              ${a.confidenceScore||'—'}<div class="score-sub">SCORE</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-label">ANALYSIS SUMMARY</div>
+          <p style="font-size:13px;line-height:1.85;color:var(--text-dim)">${a.summary||''}</p>
+          ${a.volumeAnalysis?`<div class="section-divider"></div><div class="card-label">VOLUME ANALYSIS</div><p style="font-size:13px;line-height:1.85;color:var(--text-dim)">${a.volumeAnalysis}</p>`:''}
+        </div>
+        ${patternTags?`<div class="card"><div class="card-label">CHART PATTERNS DETECTED</div><div style="display:flex;flex-wrap:wrap;margin-top:4px">${patternTags}</div></div>`:''}
+        ${indicatorRows?`<div class="card"><div class="card-label">INDICATORS</div>${indicatorRows}</div>`:''}
+        <div class="grid-2">
+          <div class="card"><div class="card-label" style="color:var(--green)">▲ SUPPORT LEVELS</div>${supportRows||'<div style="font-size:12px;color:var(--muted)">Not visible</div>'}</div>
+          <div class="card"><div class="card-label" style="color:var(--red)">▼ RESISTANCE LEVELS</div>${resistRows||'<div style="font-size:12px;color:var(--muted)">Not visible</div>'}</div>
+        </div>
+        <div class="card" style="border-color:${biasBorder}">
+          <div class="card-label">TRADE SETUP</div>
+          <div class="grid-5" style="margin-bottom:14px">${tradeGrid}</div>
+          ${ts_setup.target2?`<div style="font-size:12px;color:var(--text-dim);margin-bottom:8px"><span style="color:var(--muted);margin-right:8px">TARGET 2:</span><span style="color:var(--green);font-family:'Space Mono',monospace">${ts_setup.target2}</span></div>`:''}
+          ${ts_setup.validity?`<div style="font-size:11px;color:var(--muted)"><span style="color:var(--red)">⚑ Invalidation: </span>${ts_setup.validity}</div>`:''}
+        </div>
+        ${obsItems?`<div class="card"><div class="card-label">KEY OBSERVATIONS</div>${obsItems}</div>`:''}
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div class="card-label">MARKET SENTIMENT</div>
+              <div style="font-size:18px;font-weight:800;color:${sentColor}">${(a.sentiment||'').toUpperCase()}</div>
+            </div>
+            <div style="font-family:'Space Mono',monospace;font-size:28px;font-weight:700;color:var(--gold)">
+              ${sentScore}<span style="font-size:12px;color:var(--muted)">/100</span>
+            </div>
+          </div>
+          <div class="sentiment-bar"><div class="sentiment-fill" style="width:${sentScore}%;background:${sentColor}"></div></div>
+        </div>
+        ${a.warning?`<div class="warning-box">⚠ ${a.warning}</div>`:''}
+        <div class="disclaimer">
+          This analysis is AI-generated for informational purposes only.<br>
+          Not financial advice. Always conduct your own research.
+        </div>
+      </div>`;
+  }
+</script>
+</body>
+</html>
